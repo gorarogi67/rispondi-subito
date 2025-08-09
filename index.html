@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Il Gioco del Ritardatario 2.0</title>
+<style>
+  :root {
+    --bg: #0f172a; /* slate-900 */
+    --panel: #111827cc; /* gray-900 w/ alpha */
+    --accent: #22d3ee; /* cyan-400 */
+    --accent-2: #a78bfa; /* violet-400 */
+    --good: #34d399; /* emerald-400 */
+    --bad: #f87171; /* red-400 */
+    --warn: #fbbf24; /* amber-400 */
+    --text: #e5e7eb; /* gray-200 */
+    --sub: #9ca3af; /* gray-400 */
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    background: radial-gradient(1200px 800px at 70% -10%, #1f2937 0%, var(--bg) 50%);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+  }
+  .game {
+    width: min(900px, 96vw);
+    height: min(720px, 92vh);
+    position: relative;
+    border-radius: 24px;
+    background: linear-gradient(180deg, #0b1022 0%, #0b1022cc 40%, #0b1022 100%);
+    box-shadow: 0 20px 60px #0008, inset 0 0 0 1px #ffffff10;
+    overflow: hidden;
+  }
+  header {
+    position: absolute; inset: 0 0 auto 0; padding: 14px 16px;
+    display: flex; gap: 10px; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, #0b1022cc, #0b1022aa 60%, transparent 100%);
+    z-index: 5;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+  .blob { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 20px var(--accent); }
+  .hud { display: flex; gap: 14px; align-items: center; font-weight: 600; flex-wrap: wrap; }
+  .tag { padding: 6px 10px; border-radius: 999px; background: #11182799; border: 1px solid #ffffff14; color: var(--text); }
+  .tag .label { color: var(--sub); font-weight: 500; margin-right: 6px; }
+  button.primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #0b1022; border: 0; padding: 10px 14px; border-radius: 12px; font-weight: 800;
+    box-shadow: 0 8px 30px #22d3ee55, 0 0 0 1px #ffffff80 inset; cursor: pointer;
+    transition: transform .08s ease, filter .2s ease;
+  }
+  button.primary:active { transform: translateY(1px) scale(.99); }
+  button.ghost { background: #11182799; color: var(--text); border: 1px solid #ffffff22; padding: 8px 12px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+
+  /* Playfield */
+  #field { position: absolute; inset: 58px 0 0 0; }
+  .call {
+    position: absolute; width: 68px; height: 68px; border-radius: 16px;
+    display: grid; place-items: center; font-size: 28px; font-weight: 900;
+    border: 1px solid #93c5fd55; color: #e0f2fe;
+    box-shadow: 0 10px 30px #0008, inset 0 0 18px #22d3ee40; backdrop-filter: blur(2px);
+    user-select: none; transform: translateZ(0);
+    animation: bob 2.2s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100%{ transform: translateY(0) } 50%{ transform: translateY(-6px) } }
+  .call:after { content: "☎"; filter: drop-shadow(0 4px 6px #0006); }
+  .call.green { background: #10b98190; border-color: #34d39970; }
+  .call.blue  { background: #6366f190; border-color: #a5b4fc80; }
+  .call.red   { background: #ef444480; border-color: #fca5a5a0; }
+  .call.fast { box-shadow: 0 10px 30px #0008, inset 0 0 24px #ffffff22; }
+  .call.answered { background: #10b981; border-color: #34d399; animation: pop .22s ease-out both; }
+  @keyframes pop { from{ transform: scale(.8); opacity:.9 } to{ transform: scale(1.05); opacity:1 } }
+
+  /* Panels */
+  .panel {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+    background: radial-gradient(800px 520px at 50% 0%, #111827cc 0%, #0b1022cc 40%, #0b1022f0 100%);
+    z-index: 10;
+  }
+  .card {
+    width: min(760px, 92vw); background: #0b1022; border: 1px solid #ffffff14; border-radius: 20px; padding: 22px;
+    box-shadow: 0 20px 70px #000a; text-align: center;
+  }
+  h1 { margin: 8px 0 10px; font-size: clamp(22px, 2.8vw, 32px); }
+  p { margin: 8px 0; color: var(--sub); }
+  .rules { display: grid; gap: 8px; margin: 14px 0 18px; text-align: left; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .legend .item{ display:flex; align-items:center; gap:8px; }
+  .pill{ width:16px; height:16px; border-radius:6px; }
+  .pill.green{ background:#10b981; }
+  .pill.blue{ background:#6366f1; }
+  .pill.red{ background:#ef4444; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+
+  .toast { position: absolute; left: 50%; top: 86%; transform: translate(-50%, -50%);
+    background: #111827ee; border: 1px solid #ffffff22; padding: 8px 12px; border-radius: 12px; font-weight: 700; color: #fefefe;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+  .toast.show { opacity: 1; transform: translate(-50%, -60%); }
+
+  .footer-note { position: absolute; bottom: 8px; width: 100%; text-align: center; color: #94a3b8; font-size: 12px; }
+  .apology { text-align: left; background: #0c122a; border:1px solid #ffffff14; padding: 14px; border-radius: 14px; margin-top: 12px; white-space: pre-wrap; }
+
+  @media (max-width: 520px){ .call{ width:60px; height:60px; font-size:24px; } }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <header>
+    <div class="brand"><div class="blob" id="blob"></div> Il Gioco del Ritardatario 2.0</div>
+    <div class="hud">
+      <div class="tag"><span class="label">Tempo</span><span id="time">60</span>s</div>
+      <div class="tag"><span class="label">Punti</span><span id="score">0</span></div>
+      <div class="tag"><span class="label">Combo</span><span id="combo">x0</span></div>
+      <button class="ghost" id="muteBtn" aria-pressed="false">🔇 muto</button>
+      <button class="primary" id="restartBtn">↻ Ricomincia</button>
+    </div>
+  </header>
+
+  <div id="field"></div>
+
+  <!-- Start Panel -->
+  <div class="panel" id="startPanel">
+    <div class="card">
+      <div class="tag">📞 Missione: rispondere bene, non a tutto</div>
+      <h1>«Rispondo subito!» (versione colori & suonerie)</h1>
+      <div class="legend">
+        <div class="item"><span class="pill green"></span><b>Verde:</b> rispondi (10 pt × combo)</div>
+        <div class="item"><span class="pill blue"></span><b>Blu:</b> bonus! (20 pt × combo <i>e</i> +2s)</div>
+        <div class="item"><span class="pill red"></span><b>Rosso:</b> non rispondere! (click = -5 pt e -3s)</div>
+        <div class="item">🎵 Suonerie casuali per ogni chiamata (attiva l'audio)</div>
+      </div>
+      <div class="rules">
+        <div>• Le chiamate compaiono a caso, le viola/fast scadono più in fretta.</div>
+        <div>• Ignorare un <b>verde/blu</b> fa perdere 3s e azzera la combo. Ignorare un <b>rosso</b> non penalizza.</div>
+        <div>• Alla fine ottieni un <b>Suggerimento di scusa del giorno</b> pronto da copiare.</div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="playBtn">▶ Inizia</button>
+        <button class="ghost" id="ezBtn">😌 Modalità tranquilla</button>
+        <button class="ghost" id="hardBtn">⚡ Modalità sfida</button>
+      </div>
+      <p class="footer-note">Suggerimento: spazio ⎵ per rispondere all'ultima chiamata apparsa.</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Bella presa! 📞</div>
+</div>
+
+<script>
+(() => {
+  const field = document.getElementById('field');
+  const timeEl = document.getElementById('time');
+  const scoreEl = document.getElementById('score');
+  const comboEl = document.getElementById('combo');
+  const startPanel = document.getElementById('startPanel');
+  const restartBtn = document.getElementById('restartBtn');
+  const playBtn = document.getElementById('playBtn');
+  const ezBtn = document.getElementById('ezBtn');
+  const hardBtn = document.getElementById('hardBtn');
+  const toast = document.getElementById('toast');
+  const muteBtn = document.getElementById('muteBtn');
+  const blob = document.getElementById('blob');
+
+  // Audio: generatore WebAudio di "suonerie" casuali per tipo
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  let audioEnabled = false;
+  function setMute(on){
+    audioEnabled = !on;
+    muteBtn.textContent = on ? '🔇 muto' : '🔊 audio';
+    muteBtn.setAttribute('aria-pressed', String(!on));
+    blob.style.background = on ? 'var(--bad)' : 'var(--accent)';
+    blob.style.boxShadow = `0 0 20px ${on ? 'var(--bad)' : 'var(--accent)'}`;
+  }
+  setMute(true); // start muted
+  muteBtn.addEventListener('click', () => { if(ctx.state === 'suspended') ctx.resume(); setMute(audioEnabled); });
+
+  function playTone(freq, dur=0.12, type='sine', vol=0.15){
+    if(!audioEnabled) return Promise.resolve();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, ctx.currentTime+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+dur);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+dur);
+    return new Promise(r=> setTimeout(r, dur*1000));
+  }
+
+  const ringPacks = {
+    green: [
+      // classiche: due beep ascendenti
+      async ()=>{ await playTone(740, .12, 'sine'); await playTone(880, .14, 'sine'); },
+      // trill leggero
+      async ()=>{ for(let i=0;i<3;i++){ await playTone(660+i*40, .09, 'triangle'); } },
+      // arpeggio
+      async ()=>{ for(const f of [523,659,784]) await playTone(f,.08,'square',.12); },
+    ],
+    blue: [
+      // brillante bonus
+      async ()=>{ for(const f of [880,1175,1568]) await playTone(f,.08,'sawtooth',.1); },
+      async ()=>{ await playTone(1046,.06,'triangle'); await playTone(1318,.06,'triangle'); await playTone(1568,.1,'triangle'); },
+      async ()=>{ for(let i=0;i<4;i++){ await playTone(900+i*70,.06,'sine'); } },
+    ],
+    red: [
+      // buzz d'allarme
+      async ()=>{ await playTone(200,.18,'square',.18); await playTone(160,.18,'square',.16); },
+      // sirena corta
+      async ()=>{ for(const f of [300,220,300,220]) await playTone(f,.09,'sawtooth',.16); },
+      // bzz continuo
+      async ()=>{ for(let i=0;i<5;i++){ await playTone(180,.05,'square',.14); } },
+    ]
+  };
+  function ring(type){
+    const pack = ringPacks[type]||ringPacks.green;
+    const fn = pack[(Math.random()*pack.length)|0];
+    fn();
+  }
+
+  const excuses = [
+    "Ero in galleria… ma con i camosci.",
+    "Stavo salvando il mondo in modalità aereo.",
+    "Il telefono era in modalità bradipo.",
+    "La suoneria stava facendo lo sciopero.",
+    "Ero con le mani nella pasta. Letteralmente.",
+    "Una notifica ha mangiato l'altra.",
+    "Mi ha chiamato prima il frigorifero.",
+    "Il dito caricava l'aggiornamento.",
+    "Una capra ha headbuttato il 4G.",
+    "Stavo rispondendo, ma al tempo sbagliato.",
+    "Il cane ha attivato il 'non disturbare'.",
+    "Il pollice era in pausa caffè.",
+  ];
+
+  let state = {
+    running: false,
+    time: 60,
+    score: 0,
+    combo: 0,
+    spawnEvery: 900, // ms
+    speed: [4500, 6500], // lifetime ms range
+    lastSpawn: 0,
+    maxCombo: 0,
+  };
+
+  function reset(custom){
+    state = Object.assign(state, { running:false, time: 60, score:0, combo:0, lastSpawn:0, maxCombo:0, spawnEvery:900, speed:[4500,6500]}, custom||{});
+    timeEl.textContent = state.time;
+    scoreEl.textContent = state.score;
+    comboEl.textContent = 'x'+state.combo;
+    field.innerHTML='';
+  }
+
+  function showToast(msg){
+    toast.textContent = msg; toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 900);
+  }
+  function rnd(min, max){ return Math.random()*(max-min)+min; }
+
+  // Spawn con tipi: verde 55%, blu 20%, rosso 25%
+  function pickType(){
+    const r = Math.random();
+    if(r < 0.55) return 'green';
+    if(r < 0.75) return 'blue';
+    return 'red';
+  }
+
+  function spawn(){
+    const el = document.createElement('div');
+    const type = pickType();
+    el.className = 'call ' + type;
+
+    const isFast = Math.random() < 0.3; // 30% fast calls
+    if(isFast) el.classList.add('fast');
+
+    const fieldRect = field.getBoundingClientRect();
+    const pad = 80; // padding from edges
+    const x = rnd(pad, fieldRect.width - pad);
+    const y = rnd(pad, fieldRect.height - 140);
+    el.style.left = `${x}px`; el.style.top = `${y}px`;
+
+    // suoneria on spawn
+    ring(type);
+
+    let baseL = isFast ? rnd(1300, 2200) : rnd(state.speed[0], state.speed[1]);
+    if(type==='red') baseL *= 1.25; // rosse scadono un po' più lentamente
+    const lifetime = baseL;
+
+    const timer = setTimeout(() => miss(), lifetime);
+
+    function answer(){
+      if(el.classList.contains('answered')) return;
+      clearTimeout(timer);
+      field.removeChild(el);
+
+      if(type==='red'){
+        // Punizione per aver risposto a telefono "no"
+        state.combo = 0; comboEl.textContent = 'x0';
+        state.score = Math.max(0, state.score - 5); scoreEl.textContent = state.score;
+        state.time = Math.max(0, state.time - 3); timeEl.textContent = state.time;
+        showToast('Ops! Era rosso: -5pt -3s');
+        return;
+      }
+
+      el.classList.add('answered');
+      state.combo = Math.min(state.combo + 1, 9);
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      const base = type==='blue' ? 20 : 10;
+      const pts = base * Math.max(1, state.combo);
+      state.score += pts; scoreEl.textContent = state.score;
+      comboEl.textContent = 'x'+state.combo;
+      if(type==='blue'){ state.time += 2; timeEl.textContent = state.time; }
+      showToast(`+${pts}${type==='blue'?' ⭐ +2s':''}`);
+    }
+
+    function miss(){
+      if(!field.contains(el)) return;
+      field.removeChild(el);
+      if(type==='red'){
+        // ignorare rosso: nessuna penalità (bravo!)
+        showToast('Ignorato rosso ✓');
+        return;
+      }
+      state.combo = 0; comboEl.textContent = 'x0';
+      state.time = Math.max(0, state.time - 3); timeEl.textContent = state.time;
+      showToast('Persa: -3s');
+    }
+
+    el.addEventListener('click', answer, { passive:true });
+    field.appendChild(el);
+  }
+
+  function endGame(){
+    state.running = false;
+    const hint = state.score < 200 ? 'Prometto modalità “non disturbare” disattivata.'
+      : state.score < 500 ? 'Timer pront* e pollice scattante.'
+      : 'Risposta luce: certificata!';
+    const apol = genApology(hint);
+
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.innerHTML = `
+      <div class="card">
+        <div class="tag">⏱️ Tempo scaduto</div>
+        <h1>Punteggio: <span style="color:var(--accent)">${state.score}</span> punti</h1>
+        <p>Combo massimo: <b>${Math.max(1, state.maxCombo)}</b></p>
+        <h3 style="margin-top:10px">Suggerimento di scusa del giorno</h3>
+        <div class="apology" id="apol">${apol}</div>
+        <div class="actions">
+          <button class="primary" id="again">Gioca ancora</button>
+          <button class="ghost" id="copy">Copia scusa</button>
+        </div>
+        <p class="footer-note">Nuova scusa ad ogni partita. Non abusarne, o il karma chiama in incognito.</p>
+      </div>`;
+    document.getElementById('game').appendChild(panel);
+
+    panel.querySelector('#again').addEventListener('click', ()=>{ panel.remove(); start(true); });
+    panel.querySelector('#copy').addEventListener('click', ()=>{
+      const t = panel.querySelector('#apol').innerText;
+      navigator.clipboard.writeText(t).then(()=>{ showToast('Copiato! ✨'); });
+    });
+  }
+
+  function genApology(hint){
+    const intro = [
+      "Giuro che non ti stavo ignorando:",
+      "Promemoria per il mio futuro:",
+      "Messaggio ufficiale dal Ministero del Ritardo:",
+      "Nota del mio dito indice:",
+    ][(Math.random()*4)|0];
+
+    const body = [
+      "il telefono aveva deciso di giocare a nascondino nella borsa.",
+      "la suoneria sussurrava, io cercavo di ascoltare forte.",
+      "ero su un pianeta dove 1 minuto dura 90 secondi.",
+      "mi ha chiamato il capo dell'universo proprio in quel momento.",
+      "stavo facendo pace tra me, te e le notifiche ribelli.",
+      "una capra ha discusso col 4G e ha vinto lei.",
+    ][(Math.random()*6)|0];
+
+    const close = [
+      "Recupero con una risposta lampo e cena a tema 'scuse'.",
+      "Ti devo un gelato. Anzi due.",
+      "Ho già impostato allarmi, suoni, trombette e anche un gallo.",
+      "La prossima volta arrivo prima della chiamata (quasi).",
+    ][(Math.random()*4)|0];
+
+    return `${intro} ${body}\n${hint}\n${close}`;
+  }
+
+  function tick(ts){
+    if(!state.running) return;
+    if(ts - state.lastSpawn > state.spawnEvery){
+      spawn(); state.lastSpawn = ts;
+      // difficoltà dinamica
+      state.spawnEvery = Math.max(360, state.spawnEvery - 2);
+      state.speed = [Math.max(1200, state.speed[0]-4), Math.max(2000, state.speed[1]-6)];
+    }
+
+    if(!tick.last) tick.last = ts;
+    if(ts - tick.last >= 1000){
+      state.time--; tick.last = ts; timeEl.textContent = state.time;
+      if(state.time <= 0){ tick.last = 0; endGame(); return; }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function start(skipPanel){
+    reset();
+    if(!skipPanel) startPanel.style.display = 'none';
+    state.running = true; requestAnimationFrame(tick);
+  }
+
+  restartBtn.addEventListener('click', ()=>{ start(true); });
+  playBtn.addEventListener('click', ()=> start());
+  ezBtn.addEventListener('click', ()=>{
+    reset({ spawnEvery: 1100, speed: [6500, 8200] });
+    startPanel.style.display = 'none'; state.running = true; requestAnimationFrame(tick);
+  });
+  hardBtn.addEventListener('click', ()=>{
+    reset({ spawnEvery: 650, speed: [2600, 3800] });
+    startPanel.style.display = 'none'; state.running = true; requestAnimationFrame(tick);
+  });
+
+  // Accessibilità tastiera: spazio risponde all'ultima chiamata
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === ' '){ e.preventDefault(); const top = field.lastElementChild; top && top.click(); }
+  });
+})();
+</script>
+</body>
+</html>
